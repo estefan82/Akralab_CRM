@@ -1,0 +1,17 @@
+# API
+fastapi==0.136.3
+uvicorn[standard]==0.52.2
+pydantic==2.13.4
+python-multipart==0.0.32
+SQLAlchemy==2.0.50
+PyMySQL==1.2.0
+PyJWT==2.13.0
+passlib==1.7.4
+bcrypt==4.0.1
+python-dotenv==1.2.2
+# UI
+nicegui==3.16.0
+httpx==0.28.1
+reportlab==5.0.0
+# Migración desde Access (requiere "Microsoft Access Driver (*.mdb, *.accdb)" de 64 bits)
+pyodbc==5.3.0

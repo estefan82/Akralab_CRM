@@ -1,0 +1,77 @@
+# Entornos virtuales y dependencias
+.venv/
+venv/
+env/
+ENV/
+node_modules/
+
+# Cachés y artefactos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Empaquetado y builds (PyInstaller / distribución)
+build/
+dist/
+*.spec
+*.egg-info/
+.eggs/
+
+# Configuración del IDE y sistema
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+
+# Logs, volcados de bases de datos y copias de seguridad
+*.log
+logs/
+*.sql
+*.sql.gz
+*.dump
+*.bak
+*.mdb
+*.accdb
+*.sqlite
+*.sqlite3
+*.db
+backups/
+
+# Datos masivos, exportaciones y documentos generados
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.docx
+*.zip
+*.tar.gz
+
+# Secretos y configuración local sensible
+.env
+.env.*
+*.pem
+*.key
+
+# Archivos estáticos pesados o multimedia
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.ico
+*.svg
+*.mp4
+*.wav
+*.woff
+*.woff2
+*.ttf
+
+# temporales de la sesion web
+web/.nicegui

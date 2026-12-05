@@ -3,18 +3,27 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# Secretos
 .env
 .env.*
+!.env.example
 
 # IDE
 .idea/
 .vscode/
 
-# Data / DB
+# Datos: la BD Access tiene datos reales de clientes
+data/
+*.accdb
+*.mdb
 *.sqlite
 *.sqlite3
-*.db
-data/
+
+# NiceGUI y documentos generados
+.nicegui/
+web/.nicegui/
+web/generated_reports/
 
 # OS
 Thumbs.db
