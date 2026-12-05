@@ -44,6 +44,24 @@ def _validar_fks(db: Session, datos: dict) -> None:
         validar_fk(db, model, datos.get(campo), nombre)
 
 
+def _fecha_fin_por_estado(db: Session, datos: dict, estado_anterior: Optional[int],
+                          fecha_fin_actual: Optional[date]) -> None:
+    """Al pasar a un estado final, pone hoy como fecha de fin si no se ha indicado otra.
+    Al reabrir (de final a no final) la vacía, para que vuelva a salir en pendientes,
+    salvo que en la misma petición se haya escrito una fecha distinta."""
+    id_estado = datos.get("id_estado_incidencia")
+    if id_estado is None or id_estado == estado_anterior:
+        return
+    nuevo = db.get(EstadoIncidenciaModel, id_estado)
+    anterior = db.get(EstadoIncidenciaModel, estado_anterior) if estado_anterior else None
+    fecha_fin = datos.get("fecha_fin", fecha_fin_actual)
+    if nuevo is not None and nuevo.es_final:
+        if fecha_fin is None:
+            datos["fecha_fin"] = date.today()
+    elif anterior is not None and anterior.es_final and fecha_fin == fecha_fin_actual:
+        datos["fecha_fin"] = None
+
+
 def _validar_direccion_de_cliente(db: Session, id_direccion: Optional[int], id_cliente: int) -> None:
     if id_direccion is None:
         return
@@ -123,6 +141,7 @@ def crear_incidencia(inc_in: IncidenciaCreateSchema, db: Session = Depends(get_d
         if primero is None:
             raise HTTPException(status_code=400, detail="No hay estados de incidencia definidos.")
         datos["id_estado_incidencia"] = primero.id
+    _fecha_fin_por_estado(db, datos, None, None)
 
     no_ot = (datos.get("no_ot") or "").strip()
     if not no_ot:
@@ -150,6 +169,7 @@ def actualizar_incidencia(id_incidencia: int, inc_in: IncidenciaUpdateSchema, db
     _validar_fks(db, datos)
     _validar_direccion_de_cliente(db, datos.get("id_direccion", inc.id_direccion),
                                   datos.get("id_cliente", inc.id_cliente))
+    _fecha_fin_por_estado(db, datos, inc.id_estado_incidencia, inc.fecha_fin)
 
     nuevo_ot = datos.get("no_ot")
     if nuevo_ot and nuevo_ot != inc.no_ot:
