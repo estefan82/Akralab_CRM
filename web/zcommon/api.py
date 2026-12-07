@@ -22,7 +22,7 @@ from nicegui import app, ui
 
 logger = logging.getLogger("uvicorn.error")
 
-API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8079").rstrip("/")
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8089").rstrip("/")
 API_TIMEOUT = float(os.getenv("API_TIMEOUT", "10"))
 
 _client: Optional[httpx.AsyncClient] = None
