@@ -4,6 +4,7 @@
 # firmas del técnico y del cliente y la cláusula RGPD al pie.
 from __future__ import annotations
 
+import base64
 import io
 import os
 import secrets
@@ -19,6 +20,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from web.zcommon.comun import fecha_ui
@@ -56,6 +58,8 @@ _N = ParagraphStyle("n", fontName="Helvetica", fontSize=9, leading=11.5, textCol
 _B = ParagraphStyle("b", parent=_N, fontName="Helvetica-Bold")
 _ETQ = ParagraphStyle("etq", parent=_N, fontName="Helvetica-Bold", fontSize=7.5, leading=9, textColor=_SUAVE)
 _C = ParagraphStyle("c", parent=_N, alignment=1)
+_R = ParagraphStyle("r", parent=_N, alignment=2)
+_BR = ParagraphStyle("br", parent=_B, alignment=2)
 _TIT = ParagraphStyle("tit", parent=_N, fontName="Helvetica-Bold", fontSize=13, leading=16, alignment=2)
 _PEQ = ParagraphStyle("peq", parent=_N, fontSize=7, leading=8.5, textColor=_SUAVE)
 _RGPD = ParagraphStyle("rgpd", parent=_N, fontSize=5.8, leading=7, textColor=_SUAVE)
@@ -104,9 +108,31 @@ def _num(v) -> str:
     return f"{f:g}".replace(".", ",")
 
 
-def _alto(p: Paragraph, ancho: float, minimo: float) -> float:
-    """Alto de fila para un párrafo, con un mínimo (espacio para escribir o firmar a mano)."""
-    _, h = p.wrap(ancho - 10, 1000 * mm)       # 10 = padding izquierdo + derecho de _caja
+def _eur(v) -> str:
+    try:
+        return f"{float(v or 0):,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+    except (TypeError, ValueError):
+        return ""
+
+
+def _imagen_firma(data_url: Optional[str], ancho_max: float, alto_max: float) -> Optional[Image]:
+    """Data URL PNG de la firma -> Image escalada sin deformar, o None si no hay firma válida."""
+    if not data_url or not data_url.startswith("data:image/png;base64,"):
+        return None
+    try:
+        crudo = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+        ancho_px, alto_px = ImageReader(io.BytesIO(crudo)).getSize()
+    except Exception:          # Firma corrupta: el parte se genera igualmente sin ella
+        return None
+    escala = min(ancho_max / ancho_px, alto_max / alto_px)
+    img = Image(io.BytesIO(crudo), width=ancho_px * escala, height=alto_px * escala)
+    img.hAlign = "LEFT"
+    return img
+
+
+def _alto(p, ancho: float, minimo: float) -> float:
+    """Alto de fila para un párrafo (o lista de flowables), con un mínimo (espacio para escribir o firmar a mano)."""
+    h = sum(f.wrap(ancho - 10, 1000 * mm)[1] for f in (p if isinstance(p, list) else [p]))  # 10 = padding lateral
     return max(minimo, h + 6)                  # 6 = padding superior + inferior de _caja
 
 
@@ -198,16 +224,25 @@ def generar_parte(inc: dict, ot: dict, cliente: dict, direccion: Optional[dict] 
     story += [_caja([[Paragraph("DESCRIPCIÓN DE LA ASISTENCIA Y ACCIONES REALIZADAS", _ETQ)], [asis]], [ANCHO],
                     fondo_cabecera=True, altos=[None, _alto(asis, ANCHO, 32 * mm)]), Spacer(1, 3 * mm)]
 
-    # ---------- Repuestos (mínimo 4 filas, como en Access) ----------
+    # ---------- Repuestos (mínimo 4 filas, como en Access) + fila de total ----------
     lineas = list(ot.get("lineas") or [])
+    etq_r = ParagraphStyle("etqr", parent=_ETQ, alignment=2)
     filas_rep = [[Paragraph("REPUESTOS · COD. FABRICANTE / COD. AKRALAB / DESCRIPCIÓN", _ETQ),
-                  Paragraph("CANTIDAD", ParagraphStyle("etqc", parent=_ETQ, alignment=1))]]
+                  Paragraph("PRECIO", etq_r), Paragraph("CANT.", ParagraphStyle("etqc", parent=_ETQ, alignment=1)),
+                  Paragraph("TOTAL", etq_r)]]
+    total_rep = 0.0
     for l in lineas:
-        filas_rep.append([_p(l.get("articulo")), _p(_num(l.get("cantidad")), _C)])
+        importe = float(l.get("cantidad") or 0) * float(l.get("precio") or 0)
+        total_rep += importe
+        filas_rep.append([_p(l.get("articulo")), _p(_eur(l.get("precio")), _R), _p(_num(l.get("cantidad")), _C),
+                          _p(_eur(importe), _R)])
     while len(filas_rep) < 5:
-        filas_rep.append([Paragraph("&nbsp;", _N), Paragraph("&nbsp;", _N)])
-    story += [_caja(filas_rep, [ANCHO * 0.84, ANCHO * 0.16],
-                    [("LINEBELOW", (0, 1), (-1, -2), 0.3, _LINEA), ("LINEAFTER", (0, 0), (0, -1), 0.4, _LINEA)],
+        filas_rep.append([Paragraph("&nbsp;", _N)] + [""] * 3)
+    filas_rep.append(["", "", Paragraph("TOTAL", etq_r), _p(_eur(total_rep), _BR)])
+    story += [_caja(filas_rep, [ANCHO * 0.58, ANCHO * 0.15, ANCHO * 0.1, ANCHO * 0.17],
+                    [("LINEBELOW", (0, 1), (-1, -3), 0.3, _LINEA), ("LINEAFTER", (0, 0), (-2, -2), 0.4, _LINEA),
+                     ("LINEABOVE", (0, -1), (-1, -1), 0.6, _LINEA), ("BACKGROUND", (2, -1), (-1, -1), _FONDO),
+                     ("SPAN", (0, -1), (1, -1)), ("VALIGN", (0, -1), (-1, -1), "MIDDLE")],
                     fondo_cabecera=True), Spacer(1, 3 * mm)]
 
     # ---------- Mano de obra y desplazamiento ----------
@@ -230,6 +265,9 @@ def generar_parte(inc: dict, ot: dict, cliente: dict, direccion: Optional[dict] 
     # Las dos cajas con la misma altura: la fila de datos deja hueco para firmar
     datos_tec = Paragraph(f"{_e(ot.get('tecnico_nombre'))}<br/>{_e(ot.get('tecnico_nif'))}", _N)
     datos_cli = _p(ot.get("firma_conforme"))
+    img_firma = _imagen_firma(ot.get("firma_cliente"), firma_w - 10, 22 * mm)
+    if img_firma:
+        datos_cli = [datos_cli, img_firma]
     alto_datos = max(_alto(datos_tec, firma_w, 24 * mm), _alto(datos_cli, firma_w, 24 * mm))
     pie_tec = Paragraph("Firma técnico SAT", _PEQ)
     pie_cli = Paragraph(f"<b>Firma / sello cliente</b><br/>{_e(TEXTO_ACEPTACION)}", _PEQ)

@@ -8,9 +8,10 @@ from nicegui import ui
 
 from web.zcommon import api
 from web.zcommon.catalogos import opciones_tecnicos, todas
+from web.zcommon.firma import PanelFirma
 from web.zcommon.parte_pdf import generar_parte, publicar_pdf
 from web.zcommon.comun import (
-    INPUT_PROPS, aviso, construir_form, faltan_obligatorios, fecha_ui, leer_form, num, ok, s, sin_seleccion,
+    INPUT_PROPS, aviso, construir_form, eur, faltan_obligatorios, fecha_ui, leer_form, num, ok, s, sin_seleccion,
     tarjeta, titulo_vista,
 )
 
@@ -46,13 +47,34 @@ def _campos_ot(tecnicos: dict) -> list[tuple]:
         ("fecha", "Fecha", "date"),
         ("hora_inicio", "Hora inicio", "text"),
         ("hora_fin", "Hora fin", "text"),
-        ("horas_trabajo", "Horas de trabajo", "number", 0),
+        ("horas_trabajo", "Horas de trabajo (auto)", "number", 0),
         ("tiempo_desplazamiento", "Tiempo desplazamiento", "text"),
         ("km_desplazamiento", "Km desplazamiento", "int", 0),
         ("firma_conforme", "Firma conforme (nombre)", "text"),
         ("descripcion_incidencia", "Descripción de la incidencia", "textarea"),
         ("descripcion_asistencia", "Descripción de la asistencia", "textarea"),
     ]
+
+
+def _minutos(hhmm) -> Optional[int]:
+    """'08:30' -> 510. Hora incompleta o no válida -> None."""
+    texto = str(hhmm or "")
+    if len(texto) != 5:          # La máscara hh:mm aún no está completa
+        return None
+    try:
+        h, m = texto.split(":")
+        h, m = int(h), int(m)
+    except ValueError:
+        return None
+    return h * 60 + m if 0 <= h < 24 and 0 <= m < 60 else None
+
+
+def _horas_entre(inicio, fin) -> Optional[float]:
+    """Horas decimales entre inicio y fin (misma regla que la API). None si falta alguna o fin <= inicio."""
+    a, b = _minutos(inicio), _minutos(fin)
+    if a is None or b is None or b <= a:
+        return None
+    return round((b - a) / 60, 2)
 
 
 def _limpiar_selects(inputs: dict) -> None:
@@ -200,13 +222,28 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
         cont_form = ui.column().classes("w-full")
         ui.label("Artículos / material").classes("text-subtitle2 text-weight-bold text-primary q-mt-md")
         cont_lineas = ui.column().classes("w-full q-gutter-y-xs")
-        ui.button("Añadir artículo", icon="add", on_click=lambda: (ctx["lineas"].append({"articulo": "", "cantidad": 1}),
-                                                                    pintar_lineas())) \
-            .props("outline color=primary size=sm")
+        with ui.row().classes("w-full items-center justify-between"):
+            ui.button("Añadir artículo", icon="add",
+                      on_click=lambda: (ctx["lineas"].append({"articulo": "", "cantidad": 1, "precio": 0}),
+                                        pintar_lineas())) \
+                .props("outline color=primary size=sm")
+            lbl_total = ui.label("").classes("text-subtitle1 text-weight-bold t-text")
+        ui.separator().classes("q-my-md")
+        firma = PanelFirma("Firma del cliente")
         ctx: dict = {"lineas": []}
+        etiquetas_total: list = []     # Label del total de cada línea (mismo índice que ctx["lineas"])
+
+        def _importe(l: dict) -> float:
+            return float(l.get("cantidad") or 0) * float(l.get("precio") or 0)
+
+        def actualizar_totales() -> None:
+            for l, lbl in zip(ctx["lineas"], etiquetas_total):
+                lbl.text = eur(_importe(l))
+            lbl_total.text = f"Total: {eur(sum(_importe(l) for l in ctx['lineas']))}"
 
         def pintar_lineas() -> None:
             cont_lineas.clear()
+            etiquetas_total.clear()
             with cont_lineas:
                 if not ctx["lineas"]:
                     ui.label("Sin artículos.").classes("t-faint text-italic")
@@ -214,10 +251,16 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
                     with ui.row().classes("w-full items-center no-wrap gap-2"):
                         ui.input("Artículo", value=s(l.get("articulo"))).props(INPUT_PROPS).classes("col") \
                             .bind_value(l, "articulo")
-                        ui.number("Cantidad", value=l.get("cantidad", 1), min=0).props(INPUT_PROPS).classes("w-28") \
-                            .bind_value(l, "cantidad")
+                        ui.number("Precio €", value=l.get("precio", 0), min=0, step=0.01, format="%.2f") \
+                            .props(INPUT_PROPS).classes("w-28").bind_value(l, "precio") \
+                            .on_value_change(actualizar_totales)
+                        ui.number("Cant.", value=l.get("cantidad", 1), min=0) \
+                            .props(INPUT_PROPS).classes("w-20").bind_value(l, "cantidad") \
+                            .on_value_change(actualizar_totales)
+                        etiquetas_total.append(ui.label("").classes("w-28 text-right text-weight-medium t-text"))
                         ui.button(icon="delete", on_click=lambda i=i: (ctx["lineas"].pop(i), pintar_lineas())) \
                             .props('flat dense color=red aria-label="Quitar artículo"')
+            actualizar_totales()
 
         async def guardar() -> None:
             datos = leer_form(ctx["inputs"])
@@ -226,12 +269,22 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
                 if v and len(v) != 5:
                     aviso(f"Hora no válida en '{clave.replace('_', ' ')}': usa hh:mm.")
                     return
+            if datos.get("hora_inicio") and datos.get("hora_fin") \
+                    and _horas_entre(datos["hora_inicio"], datos["hora_fin"]) is None:
+                aviso("La hora de fin debe ser posterior a la hora de inicio.")
+                return
             datos["horas_trabajo"] = datos.get("horas_trabajo") or 0
             datos["km_desplazamiento"] = datos.get("km_desplazamiento") or 0
             if datos.get("fecha") is None:
                 datos.pop("fecha")
-            datos["lineas"] = [{"articulo": l["articulo"].strip(), "cantidad": l.get("cantidad") or 1, "orden": i + 1}
+            datos["lineas"] = [{"articulo": l["articulo"].strip(), "cantidad": l.get("cantidad") or 1,
+                                "precio": l.get("precio") or 0, "orden": i + 1}
                                for i, l in enumerate(ctx["lineas"]) if (l.get("articulo") or "").strip()]
+            try:
+                datos["firma_cliente"] = await firma.valor()
+            except TimeoutError:
+                aviso("No se pudo leer la firma del cliente. Inténtalo de nuevo.")
+                return
             if ctx.get("id"):
                 res = await api.try_request("PUT", f"/incidencias/ordenes/{ctx['id']}", json=datos)
             else:
@@ -249,7 +302,8 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
         tecnicos = await opciones_tecnicos(ot.get("id_tecnico") if ot else None)
         valores = dict(ot) if ot else {"descripcion_incidencia": inc.get("detalle")}
         ctx["id"] = ot["id"] if ot else None
-        ctx["lineas"] = [{"articulo": l["articulo"], "cantidad": l["cantidad"]} for l in (ot or {}).get("lineas", [])]
+        ctx["lineas"] = [{"articulo": l["articulo"], "cantidad": l["cantidad"], "precio": l.get("precio") or 0}
+                         for l in (ot or {}).get("lineas", [])]
         titulo.text = f"Orden de trabajo #{ot['id']}" if ot else "Nueva orden de trabajo"
         cont_form.clear()
         with cont_form:
@@ -257,8 +311,24 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
         _limpiar_selects(ctx["inputs"])
         for clave in ("hora_inicio", "hora_fin", "tiempo_desplazamiento"):
             ctx["inputs"][clave][0].props(HORA_PROPS)
+        ini, fin, horas = (ctx["inputs"][c][0] for c in ("hora_inicio", "hora_fin", "horas_trabajo"))
+        horas.props('hint="Se calcula con hora inicio y hora fin"')
+
+        def calcular_horas() -> None:
+            # Con inicio y fin completos el campo es automático y de solo lectura
+            h = _horas_entre(ini.value, fin.value)
+            if h is None:
+                horas.props(remove="readonly")
+            else:
+                horas.props("readonly")
+                horas.value = h
+
+        ini.on_value_change(calcular_horas)
+        fin.on_value_change(calcular_horas)
+        calcular_horas()
         pintar_lineas()
         dlg.open()
+        firma.iniciar((ot or {}).get("firma_cliente"))
 
     async def imprimir(ot: dict) -> None:
         """Genera el parte de asistencia con los datos guardados (los recarga por si han cambiado)."""
@@ -301,8 +371,12 @@ async def _panel_ordenes(incidencia_id: int, inc: dict) -> None:
                     if ot.get("descripcion_asistencia"):
                         ui.label(ot["descripcion_asistencia"]).classes("t-text q-mt-sm").style("white-space: pre-wrap")
                     if ot.get("lineas"):
-                        ui.label(" · ".join(f"{num(l['cantidad'], 0)} × {l['articulo']}" for l in ot["lineas"])) \
+                        total = sum(float(l.get("total") or 0) for l in ot["lineas"])
+                        ui.label(" · ".join(f"{num(l['cantidad'], 0)} × {l['articulo']}" for l in ot["lineas"])
+                                 + (f"  —  Total {eur(total)}" if total else "")) \
                             .classes("text-caption t-muted q-mt-xs")
+                    if ot.get("firma_cliente"):
+                        ui.label("Firmada por el cliente").classes("text-caption text-positive q-mt-xs")
 
     await pintar()
 

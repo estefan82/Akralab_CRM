@@ -11,6 +11,7 @@ USE akralab_db;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS dashboard_config;
 DROP TABLE IF EXISTS ot_lineas;
 DROP TABLE IF EXISTS ordenes_trabajo;
 DROP TABLE IF EXISTS observaciones;
@@ -39,6 +40,15 @@ CREATE TABLE usuarios (
     fecha_alta    DATE         NOT NULL DEFAULT (CURRENT_DATE),
     enable        BOOLEAN      NOT NULL DEFAULT TRUE,
     UNIQUE KEY uq_usuarios_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Preferencias del dashboard por usuario (KPI visibles, gráficos, gráficos personalizados) en JSON
+CREATE TABLE dashboard_config (
+    id_usuario INT      NOT NULL PRIMARY KEY,
+    config     JSON     NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_dashboard_config_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ---------------------------------------------------------------------
@@ -193,6 +203,7 @@ CREATE TABLE ordenes_trabajo (
     tiempo_desplazamiento  TIME          NULL,
     km_desplazamiento      INT           NOT NULL DEFAULT 0,
     firma_conforme         VARCHAR(255)  NULL,
+    firma_cliente          MEDIUMTEXT    NULL COMMENT 'Data URL PNG de la firma manuscrita del cliente',
     created_at             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at             DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     KEY ix_ot_incidencia (id_incidencia),
@@ -210,6 +221,7 @@ CREATE TABLE ot_lineas (
     orden    INT           NOT NULL DEFAULT 0,
     articulo VARCHAR(255)  NOT NULL,
     cantidad DECIMAL(10, 2) NOT NULL DEFAULT 1,
+    precio   DECIMAL(10, 2) NOT NULL DEFAULT 0,
     KEY ix_ot_lineas_ot (id_ot),
     CONSTRAINT fk_ot_lineas_ot FOREIGN KEY (id_ot) REFERENCES ordenes_trabajo (id)
         ON DELETE CASCADE ON UPDATE CASCADE

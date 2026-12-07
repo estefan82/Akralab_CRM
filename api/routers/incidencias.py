@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from typing import List, Optional
 
 import sqlalchemy as sa
@@ -19,7 +20,7 @@ from api.routers.auth import solo_admin
 from api.schemas import (
     FechaIn, IncidenciaCreateSchema, IncidenciaResponseSchema, IncidenciaResumenSchema, IncidenciaUpdateSchema,
     ObservacionCreateSchema, ObservacionResponseSchema, OrdenTrabajoCreateSchema, OrdenTrabajoResponseSchema,
-    OrdenTrabajoUpdateSchema, parse_flex_date,
+    OrdenTrabajoUpdateSchema, parse_flex_date, parse_hora,
 )
 from api.security import obtener_usuario_actual
 from api.utils import commit_o_error, obtener_o_404, siguiente_numero_ot, validar_fk
@@ -219,8 +220,22 @@ def eliminar_observacion(id_observacion: int, db: Session = Depends(get_db),
 # =====================================================================
 # ÓRDENES DE TRABAJO
 # =====================================================================
+def _horas_trabajo(ot: OrdenTrabajoModel) -> None:
+    """Con hora de inicio y de fin, las horas de trabajo se calculan solas (decimales, 2 cifras).
+    Sin alguna de las dos se respeta el valor guardado (OT antiguas migradas de Access)."""
+    inicio, fin = parse_hora(ot.hora_inicio), parse_hora(ot.hora_fin)
+    if inicio is None or fin is None:
+        return
+    minutos = (fin.hour * 60 + fin.minute) - (inicio.hour * 60 + inicio.minute)
+    if minutos <= 0:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            detail="La hora de fin debe ser posterior a la hora de inicio.")
+    ot.horas_trabajo = (Decimal(minutos) / 60).quantize(Decimal("0.01"))
+
+
 def _lineas(lineas_in) -> list[OtLineaModel]:
-    return [OtLineaModel(articulo=l.articulo.strip(), cantidad=l.cantidad, orden=l.orden or i + 1)
+    return [OtLineaModel(articulo=l.articulo.strip(), cantidad=l.cantidad, precio=l.precio,
+                         orden=l.orden or i + 1)
             for i, l in enumerate(lineas_in) if l.articulo.strip()]
 
 
@@ -241,6 +256,7 @@ def crear_orden(id_incidencia: int, ot_in: OrdenTrabajoCreateSchema, db: Session
     datos = ot_in.model_dump(exclude={"lineas"})
     datos["fecha"] = datos.get("fecha") or date.today()
     ot = OrdenTrabajoModel(id_incidencia=id_incidencia, **datos)
+    _horas_trabajo(ot)
     ot.lineas = _lineas(ot_in.lineas)
     db.add(ot)
     commit_o_error(db, "alta de orden de trabajo")
@@ -259,6 +275,7 @@ def actualizar_orden(id_ot: int, ot_in: OrdenTrabajoUpdateSchema, db: Session = 
             datos.pop(clave)
     for key, value in datos.items():
         setattr(ot, key, value)
+    _horas_trabajo(ot)
     if ot_in.lineas is not None:
         ot.lineas.clear()                 # delete-orphan borra las antiguas
         ot.lineas.extend(_lineas(ot_in.lineas))

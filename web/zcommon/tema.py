@@ -145,6 +145,8 @@ _JS = """
     set: function (t) {
       document.cookie = K + "=" + t + "; max-age=31536000; path=/; SameSite=Lax";
       aplicar(t);
+      // Aviso al servidor (ui.on("akralab_tema")) para las vistas que pintan colores, como el dashboard
+      if (window.emitEvent) emitEvent("akralab_tema", t);
     },
     toggle: function () {
       this.set(document.documentElement.dataset.tema === "dark" ? "light" : "dark");

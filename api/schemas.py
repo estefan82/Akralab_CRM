@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Annotated, List, Optional
+from typing import Annotated, List, Literal, Optional
 
 from pydantic import (
     BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer,
@@ -376,9 +376,15 @@ class IncidenciaResponseSchema(IncidenciaResumenSchema):
 # =====================================================================
 # 5. ÓRDENES DE TRABAJO
 # =====================================================================
+# Firma manuscrita: data URL PNG generado por el canvas del formulario (límite ~1,5 MB)
+FirmaIn = Annotated[Optional[str], Field(max_length=2_000_000,
+                        pattern=r"^data:image/png;base64,[A-Za-z0-9+/=]+$")]
+
+
 class OtLineaSchema(BaseModel):
     articulo: str = Field(min_length=1, max_length=255)
-    cantidad: Decimal = Decimal("1")
+    cantidad: Decimal = Field(default=Decimal("1"), ge=0)
+    precio: Decimal = Field(default=Decimal("0"), ge=0)
     orden: int = 0
 
 
@@ -387,6 +393,8 @@ class OtLineaResponseSchema(ORMModel):
     orden: int
     articulo: str
     cantidad: float
+    precio: float = 0
+    total: float = 0
 
 
 class OrdenTrabajoCreateSchema(BaseModel):
@@ -400,6 +408,7 @@ class OrdenTrabajoCreateSchema(BaseModel):
     tiempo_desplazamiento: HoraIn = None
     km_desplazamiento: int = 0
     firma_conforme: Optional[str] = None
+    firma_cliente: FirmaIn = None
     lineas: List[OtLineaSchema] = []
 
 
@@ -414,6 +423,7 @@ class OrdenTrabajoUpdateSchema(BaseModel):
     tiempo_desplazamiento: HoraIn = None
     km_desplazamiento: Optional[int] = None
     firma_conforme: Optional[str] = None
+    firma_cliente: FirmaIn = None                  # None (enviado) borra la firma
     lineas: Optional[List[OtLineaSchema]] = None   # Si se envía, sustituye todas las líneas
 
 
@@ -432,4 +442,35 @@ class OrdenTrabajoResponseSchema(ORMModel):
     tiempo_desplazamiento: HoraOut = None
     km_desplazamiento: int = 0
     firma_conforme: Optional[str] = None
+    firma_cliente: Optional[str] = None
     lineas: List[OtLineaResponseSchema] = []
+
+
+# =====================================================================
+# 6. DASHBOARD
+# =====================================================================
+# Dimensiones por las que se puede agrupar un gráfico (la API las traduce a columnas, nunca a SQL libre)
+DimensionDashboard = Literal["estado", "tipo_incidencia", "taller", "tipo_equipo", "marca", "estado_equipo",
+                             "cliente", "te_ti", "fi_fe", "hotline", "periodo"]
+TipoGrafico = Literal["barras", "pastel", "lineas"]
+
+
+class GraficoPersonalizadoSchema(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    titulo: str = Field(min_length=1, max_length=80)
+    dimension: DimensionDashboard = "estado"
+    tipo: TipoGrafico = "barras"
+    estados: List[int] = []                 # Vacío = todos los estados
+    limite: int = Field(default=8, ge=3, le=20)
+
+
+class DashboardConfigSchema(BaseModel):
+    """Preferencias del dashboard de un usuario. Los valores por defecto son los de un usuario nuevo."""
+    periodo: Literal["anio", "mes", "rango"] = "anio"
+    kpis_ocultos: List[str] = []            # "total" o "estado:<id>"
+    estados_graficos: List[int] = []        # Vacío = todos los estados
+    tipo_distribucion: Literal["pastel", "barras"] = "pastel"
+    ver_evolucion: bool = True
+    ver_distribucion: bool = True
+    evolucion_apilada: bool = True
+    personalizados: List[GraficoPersonalizadoSchema] = Field(default=[], max_length=12)

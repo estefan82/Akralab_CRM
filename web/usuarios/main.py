@@ -8,7 +8,7 @@ from web.zcommon import api
 from web.zcommon.comun import INPUT_PROPS, aviso, col_fecha, ok, slot_boton, tabla, tarjeta, titulo_vista
 from web.zcommon.layout import Seccion, pagina_protegida
 
-ROLES = ["admin", "empleado"]
+ROLES = ["admin", "tecnico", "empleado"]
 COLS = [
     {"name": "id", "label": "ID", "field": "id", "align": "left"},
     {"name": "username", "label": "Usuario", "field": "username", "align": "left", "sortable": True},

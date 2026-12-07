@@ -20,6 +20,9 @@ class Grupo(NamedTuple):
 
 
 MENU: list[Grupo] = [
+    Grupo("dashboard", "Dashboard", "dashboard", [
+        Pagina("Dashboard", "/dashboard", "dashboard"),
+    ]),
     Grupo("sat", "Servicio técnico", "build", [
         Pagina("Incidencias", "/incidencias", "assignment"),
     ]),

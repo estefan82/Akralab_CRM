@@ -1,8 +1,9 @@
 # api/models.py
 # Modelos ORM alineados con mysql/schema.sql
 from sqlalchemy import (
-    Boolean, Column, Date, DateTime, DECIMAL, ForeignKey, Integer, String, Text, Time,
+    JSON, Boolean, Column, Date, DateTime, DECIMAL, ForeignKey, Integer, String, Text, Time,
 )
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -21,6 +22,15 @@ class UsuarioModel(Base):
     role = Column(String(50), nullable=False, default="empleado")
     fecha_alta = Column(Date, nullable=False, server_default=func.current_date())
     enable = Column(Boolean, nullable=False, default=True)
+
+
+class DashboardConfigModel(Base):
+    """Preferencias del dashboard de cada usuario (JSON validado con DashboardConfigSchema)."""
+    __tablename__ = "dashboard_config"
+
+    id_usuario = Column(Integer, ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True)
+    config = Column(JSON, nullable=False)
+    updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
 
 
 # =====================================================================
@@ -232,6 +242,7 @@ class OrdenTrabajoModel(Base):
     tiempo_desplazamiento = Column(Time, nullable=True)
     km_desplazamiento = Column(Integer, nullable=False, default=0)
     firma_conforme = Column(String(255), nullable=True)
+    firma_cliente = Column(MEDIUMTEXT, nullable=True)        # Data URL PNG de la firma manuscrita
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, server_default=func.now(), onupdate=func.now())
 
@@ -257,5 +268,11 @@ class OtLineaModel(Base):
     orden = Column(Integer, nullable=False, default=0)
     articulo = Column(String(255), nullable=False)
     cantidad = Column(DECIMAL(10, 2), nullable=False, default=1)
+    precio = Column(DECIMAL(10, 2), nullable=False, default=0)
 
     ot = relationship("OrdenTrabajoModel", back_populates="lineas")
+
+    @property
+    def total(self):
+        # Importe calculado (no se guarda para evitar incoherencias)
+        return (self.cantidad or 0) * (self.precio or 0)

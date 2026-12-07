@@ -16,6 +16,7 @@ from nicegui import ui
 
 # Importar las páginas para que registren sus @ui.page
 import web.login.main  # noqa: F401
+import web.dashboard.main  # noqa: F401
 import web.incidencias.main  # noqa: F401
 import web.clients.main  # noqa: F401
 import web.catalogos.main  # noqa: F401

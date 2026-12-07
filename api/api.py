@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 from api.routers.auth import router as auth_router
 from api.routers.catalogos import router as catalogos_router
 from api.routers.clientes import router as clientes_router
+from api.routers.dashboard import router as dashboard_router
 from api.routers.incidencias import router as incidencias_router
 
 # =====================================================================
@@ -52,5 +53,6 @@ app.include_router(auth_router)
 app.include_router(clientes_router)
 app.include_router(incidencias_router)
 app.include_router(catalogos_router)
+app.include_router(dashboard_router)
 
 # uvicorn api.api:app --host 127.0.0.1 --port 8089 --reload
