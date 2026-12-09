@@ -9,6 +9,7 @@ CRM de servicio técnico de Akralab (clientes, incidencias, órdenes de trabajo)
 | Migración desde Access | `mysql/migrar_access.py` |
 | API (FastAPI, puerto 8089) | `api/` → `/docs` |
 | Web (NiceGUI, puerto 8090) | `web/` |
+| Web móvil de firma (NiceGUI, puerto 8091) | `web_movil/` |
 
 ## Puesta en marcha (local, Windows)
 
