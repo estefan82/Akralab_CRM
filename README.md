@@ -34,6 +34,21 @@ CRM de servicio técnico de Akralab (clientes, incidencias, órdenes de trabajo)
 
 4. Arranca API y web: `run.bat` → http://127.0.0.1:8090 (usuario `admin`).
 
+## Demo con SQLite
+
+El motor se elige con la variable `prod` de `api/conexion.py`: `prod = True` usa MySQL (producción) y
+`prod = False` usa SQLite (demo). Las adaptaciones de SQLite están en `api/sqlite_demo.py`, que solo se
+carga con `prod = False`.
+
+```
+python sqlite/crear_bd_sqlite.py           # esquema + datos de prueba (los de mysql/datos_prueba.sql)
+python sqlite/crear_bd_sqlite.py --vacia   # esquema + usuario admin
+```
+
+La BD se guarda en `sqlite/akralab_demo.sqlite` (o en `DB_SQLITE_PATH`). Usuario `admin` / `admin`.
+Diferencias con MySQL: en las búsquedas, las mayúsculas solo se ignoran en letras sin tilde (`Á` ≠ `á`)
+y las tildes sí cuentan (`camion` ≠ `camión`).
+
 ## De Access a MySQL
 
 | Access | MySQL |

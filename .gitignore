@@ -19,6 +19,8 @@ data/
 *.mdb
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
 
 # NiceGUI y documentos generados
 .nicegui/
