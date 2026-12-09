@@ -29,7 +29,8 @@ instalar_tema()
 # Secreto de sesión: si no se define STORAGE_SECRET, cambia en cada arranque (invalida las sesiones)
 SESSION_SECRET = os.getenv("STORAGE_SECRET") or str(uuid.uuid4())
 
-if __name__ in {"__main__", "__mp_main__"}:
+def main():
+    """Arranca la web de escritorio (también lo usa el lanzador del .exe)."""
     try:
         ui.run(
             title=os.getenv("APP_NAME", "AKRALAB"),
@@ -45,3 +46,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         print("Servidor detenido manualmente.")
     except Exception as e:
         print(f"Error crítico al iniciar el servidor NiceGUI: {e}", file=sys.stderr)
+
+
+if __name__ in {"__main__", "__mp_main__"}:
+    main()

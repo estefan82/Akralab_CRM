@@ -32,7 +32,8 @@ instalar_estilos()
 
 SESSION_SECRET = os.getenv("STORAGE_SECRET") or str(uuid.uuid4())
 
-if __name__ in {"__main__", "__mp_main__"}:
+def main():
+    """Arranca la web móvil (también lo usa el lanzador del .exe)."""
     try:
         ui.run(
             title="Akralab · Firma",
@@ -52,3 +53,7 @@ if __name__ in {"__main__", "__mp_main__"}:
         print("Servidor detenido manualmente.")
     except Exception as e:
         print(f"Error crítico al iniciar la web móvil: {e}", file=sys.stderr)
+
+
+if __name__ in {"__main__", "__mp_main__"}:
+    main()

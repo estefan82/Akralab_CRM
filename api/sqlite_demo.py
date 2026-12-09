@@ -3,6 +3,7 @@
 # Solo se importa desde api/conexion.py con prod = False: con MySQL (prod = True) este módulo
 # no se carga y no altera nada (ni modelos, ni consultas, ni routers).
 import os
+import sys
 import warnings
 from pathlib import Path
 
@@ -12,7 +13,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql import functions
 
-RAIZ = Path(__file__).resolve().parent.parent
+# En el .exe (PyInstaller) la raíz es la carpeta del ejecutable, no la carpeta temporal de extracción
+RAIZ = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
 
 # Ruta del fichero SQLite (DB_SQLITE_PATH en el .env; si es relativa, se toma desde la raíz del proyecto)
 SQLITE_PATH = Path(os.getenv("DB_SQLITE_PATH", "sqlite/akralab_demo.sqlite"))

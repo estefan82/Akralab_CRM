@@ -1,5 +1,6 @@
 # api/conexion.py
 import os
+import sys
 from pathlib import Path
 
 from sqlalchemy import URL, create_engine
@@ -9,7 +10,9 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 try:
     from dotenv import load_dotenv
 
-    load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+    # En el .exe se busca el .env junto al ejecutable
+    _raiz = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+    load_dotenv(_raiz / ".env", override=False)
 except ImportError:
     pass
 

@@ -30,3 +30,7 @@ web/generated_reports/
 # OS
 Thumbs.db
 .DS_Store
+
+# PyInstaller
+build/
+dist/
