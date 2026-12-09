@@ -1,15 +1,19 @@
 # api/conexion.py
 import os
+import sys
 from pathlib import Path
 
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+# Raíz del proyecto; compilado con PyInstaller es la carpeta del .exe (no la temporal _MEIxxxx)
+RAIZ = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
+
 # Carga el .env de la raíz (no sobrescribe variables ya definidas en el entorno)
 try:
     from dotenv import load_dotenv
 
-    load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
+    load_dotenv(RAIZ / ".env", override=False)
 except ImportError:
     pass
 
